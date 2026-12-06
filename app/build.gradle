@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.12.3' }
+android {
+ namespace 'com.jawkgames.popeyeisland'
+ compileSdk 36
+ defaultConfig { applicationId 'com.jawkgames.popeyeisland'; minSdk 24; targetSdk 36; versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger(); versionName '1.0' }
+ signingConfigs { release { if(System.getenv('UPLOAD_STORE_PASSWORD')) { storeFile rootProject.file('upload.jks'); storePassword System.getenv('UPLOAD_STORE_PASSWORD'); keyAlias System.getenv('UPLOAD_ALIAS'); keyPassword System.getenv('UPLOAD_KEY_PASSWORD') } } }
+ buildTypes { release { minifyEnabled true; shrinkResources true; signingConfig signingConfigs.release; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+ sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('webAssets')]
+}
+tasks.register('webAssets',Copy) { from(rootProject.projectDir) { include 'index.html','style.css','game.js','languages.js','assets/**'; exclude '**/*.gif' }; into layout.buildDirectory.dir('webAssets') }
+tasks.named('preBuild').configure { dependsOn 'webAssets' }
+dependencies { implementation 'androidx.webkit:webkit:1.13.0' }
