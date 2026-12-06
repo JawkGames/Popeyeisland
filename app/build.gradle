@@ -7,6 +7,6 @@ android {
  buildTypes { release { minifyEnabled true; shrinkResources true; signingConfig signingConfigs.release; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
  sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('webAssets')]
 }
-tasks.register('webAssets',Copy) { from(rootProject.projectDir) { include 'index.html','style.css','game.js','languages.js','assets/**'; exclude '**/*.gif' }; into layout.buildDirectory.dir('webAssets') }
+tasks.register('webAssets',Copy) { from(rootProject.projectDir) { include 'index.html','style.css','game.js','languages.js','harbors.js','assets/**'; exclude '**/*.gif' }; into layout.buildDirectory.dir('webAssets') }
 tasks.named('preBuild').configure { dependsOn 'webAssets' }
 dependencies { implementation 'androidx.webkit:webkit:1.13.0' }
