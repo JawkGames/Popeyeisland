@@ -7,7 +7,7 @@ const profiles=[
 ];
 let state;try{state=JSON.parse(localStorage.popeyeIsland||'{}')||{}}catch{state={}}
 state.open=Math.max(0,Math.min(8,Number(state.open)||0));state.lang=state.lang||'tr';
-const tr=(a,b)=>state.lang==='tr'?a:b,save=()=>{try{localStorage.popeyeIsland=JSON.stringify(state)}catch{}};
+const tr=(a,b)=>state.lang==='tr'?a:translate(state.lang,b),save=()=>{try{localStorage.popeyeIsland=JSON.stringify(state)}catch{}};
 const pressed={},edges={};let play,mode='home',level=0,ctx,beat=0;
 const native=()=>location.protocol==='capacitor:'||!!window.Capacitor?.isNativePlatform?.()||/PopeyeIslandAndroid/.test(navigator.userAgent);
 function tone(f,d,type='triangle',v=.07){if(!ctx||ctx.state!=='running')return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ctx.destination);o.start();o.stop(t+d+.02)}
@@ -22,7 +22,7 @@ function screen(title,desc,items,kicker='POPEYE ISLAND'){
 function audioButton(){return [[tr('Ses','Sound')+' '+['♫','♪','×'][state.sound||0],()=>{state.sound=((state.sound||0)+1)%3;save();mode==='pause'?pauseMenu():home()}]]}
 function home(){mode='home';screen('Popeye Island',tr('Fırtına fenerleri söndürdü. Dokuz iskeleyi geç, nöbetçileri aş ve ışığı geri getir.','A storm darkened the coast. Cross nine wharves, outwit their guards and rekindle the lights.'),[[tr('Denize açıl','Set sail'),()=>start(state.open)],[tr('Seyir haritası','Sea chart'),chart],...audioButton(),[tr('Dil','Language'),languages]],'JAWK GAMES   ✦   1929')}
 function chart(){mode='chart';screen(tr('Seyir haritası','Sea chart'),tr('Ulaştığın bir limanı seç.','Choose an unlocked port.'),[...profiles.map((p,i)=>[(i+1)+' · '+p[state.lang==='tr'?0:1],i<=state.open?()=>start(i):null]),[tr('Geri','Back'),home]])}
-function languages(){screen(tr('Dil','Language'),'', [['Türkçe',()=>language('tr')],['English',()=>language('en')]])}
+function languages(){screen(tr('Dil','Language'),'', Object.entries(languagesByCode).map(([code,row])=>[row[0],()=>language(code)]))}
 function language(v){state.lang=v;save();home()}
 function start(i){ctx||=new AudioContext();ctx.resume();level=i;play.build();resume()}
 function resume(){clearKeys();mode='run';$('panel').hidden=true;$('hud').hidden=$('controls').hidden=false;$('full').hidden=native()}
@@ -37,9 +37,10 @@ document.onvisibilitychange=()=>{if(document.hidden&&mode==='run')pauseMenu()};w
 class Coast extends Phaser.Scene{
  preload(){for(let i=0;i<3;i++)this.load.image('bg'+i,'assets/coast'+i+'.webp');this.load.spritesheet('crew','assets/crew.png',{frameWidth:192,frameHeight:192});for(let key of ['coin','bell'])this.load.audio(key,'assets/'+key+'.ogg');this.load.on('progress',p=>$('load').style.setProperty('--p',(100*p)+'%'))}
  create(){play=this;$('load').hidden=true;home()}
- build(){this.children.removeAll(true);this.tweens.killAll();this.platforms=[];this.foes=[];this.coins=[];this.clock=0;this.hp=3;this.score=0;this.respawnX=75;this.respawnY=400;this.safe=0;this.attack=0;this.cool=0;this.face=1;this.vy=0;this.grounded=false;this.check=false;this.zone=profiles[level][2];this.sky=this.add.image(0,0,'bg'+this.zone).setOrigin(0).setScrollFactor(0);
+ build(){this.children.removeAll(true);this.tweens.killAll();this.platforms=[];this.foes=[];this.hooks=[];this.coins=[];this.clock=0;this.hp=3;this.score=0;this.respawnX=75;this.respawnY=400;this.safe=0;this.attack=0;this.cool=0;this.face=1;this.vy=0;this.grounded=false;this.check=false;this.zone=profiles[level][2];this.sky=this.add.image(0,0,'bg'+this.zone).setOrigin(0).setScrollFactor(0);
  let x=0;const chunks=profiles[level][3];for(let i=0;i<chunks.length;i++){const c=chunks[i],w={A:420,B:325,C:300,D:280}[c],y={A:405,B:379,C:350,D:326}[c];this.pier(x,y,w);
  if(i&&i!==Math.floor(chunks.length/2))this.enemy(x+w*.62,y,i%2?8:12,false,w*.29);
+ if(c==='D'){const chain=this.add.graphics();this.hooks.push({x:x+54,y:y-159,chain,phase:i});}
  if(c==='C'||c==='D'){this.pier(x+80,y-91,105,true);this.token(x+130,y-128)}
  for(let j=0;j<3;j++)this.token(x+55+j*40,y-45-Math.sin(j*Math.PI/2)*16);
  if(i===Math.floor(chunks.length/2)){this.marker=x+40;this.markerY=y;this.flag(this.marker,y,false)}
@@ -65,6 +66,10 @@ class Coast extends Phaser.Scene{
  f.flash-=dt;if(!near){s.x+=f.dir*(f.boss?80:48+this.zone*9)*dt;if(Math.abs(s.x-f.x)>f.range)f.dir=s.x>f.x?-1:1}else f.dir=dx<0?-1:1;
  const phase=(this.clock+s.y*.01)%1.45;s.setFlipX(f.dir<0).setFrame(f.base+(near&&phase>.65?2:Math.floor(this.clock*6)%2)).setAlpha(f.flash>0?.55:1);
  if(this.attack>0&&this.attack<.25&&f.flash<=0&&Math.abs(dx)<(f.boss?99:86)&&Math.abs(h.y-f.y)<80&&dx*this.face<=10){f.life--;f.flash=.48;if(!f.life){s.setFrame(f.base+3);this.tweens.add({targets:s,alpha:0,duration:750})}this.hud()}else if(near&&phase>1.04&&f.life>0){this.damage();if(mode!=='run')return}}
+ for(const hook of this.hooks){
+ const angle=Math.sin(this.clock*1.8+hook.phase)*.77,tipX=hook.x+Math.sin(angle)*125,tipY=hook.y+Math.cos(angle)*125;
+ const g=hook.chain;g.clear();g.lineStyle(4,0x384e4c);g.lineBetween(hook.x,hook.y,tipX,tipY);g.fillStyle(0xab7747);g.fillCircle(hook.x,hook.y,8);g.lineStyle(7,0x30454a);g.beginPath();g.arc(tipX,tipY+7,10,0,Math.PI*1.55);g.strokePath();
+ if(Math.abs(h.x-tipX)<20&&Math.abs(h.y-35-tipY)<31){this.damage();if(mode!=='run')return}}
  if(!this.check&&h.x>=this.marker){this.check=true;this.respawnX=this.marker+10;this.respawnY=this.markerY;sound('bell')}
  if(h.x>=this.end-8&&!this.foes.some(f=>f.boss&&f.life>0)){this.finish();return}
  let width=this.scale.width;this.sky.setDisplaySize(Math.max(width,1100),540);this.cameras.main.scrollX=Phaser.Math.Clamp(h.x-width*.35,0,Math.max(0,this.end+100-width))}
